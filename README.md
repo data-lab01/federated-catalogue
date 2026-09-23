@@ -66,3 +66,21 @@ GitHub [contributor graph](https://github.com/eclipse-xfsc/federated-catalogue/g
 ## License
 
 Apache License 2.0 — see [LICENSE](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/LICENSE).
+
+## What to Do Next
+
+Once you're logged in:
+
+1. **Create a participant** — Participants → + Add
+2. **Create an asset** — Assets → + Add (JSON-LD self-description)
+3. **Verify it** — Assets → select → Verify
+4. **Query the catalogue** — Assets → search
+
+Explore further:
+- **API docs**: http://localhost:8087/api/docs
+- **SPARQL UI**: http://localhost:3330/ds
+- **Neo4j browser**: http://localhost:7474 (`neo4j` / `neo12345`)
+- **Postgres**: `localhost:5433` (`postgres` / `postgres`)
+
+To exercise the full Gaia-X trust framework, set `ENABLED_TRUST_FRAMEWORKS=gaia-x`
+in `dev.env` and recreate `server`.
