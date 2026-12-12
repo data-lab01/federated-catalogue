@@ -655,26 +655,6 @@
       },
       "notBefore": 0,
       "groups": []
-    },
-    {
-      "username": "kinga",
-      "enabled": true,
-      "emailVerified": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Kinga!123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "default-roles-federated-catalogue-realm"
-      ],
-      "clientRoles": {
-        "federated-catalogue": [
-          "Ro-MU-CA"
-        ]
-      }
     }
   ],
   "scopeMappings": [
@@ -891,7 +871,6 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "EDH8hiaio5wfrlamv4gv2yZxq1LYFRpD",
       "redirectUris": [
         "http://78.138.66.147:8088/*",
         "https://staging.catalogue.example.com/*",

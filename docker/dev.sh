@@ -27,9 +27,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-COMPOSE_DEV="docker compose -f docker-compose.yml -f docker-compose.dev.yml --env-file dev.env"
-COMPOSE_FULL="docker compose --env-file dev.env"
-COMPOSE_STRICT="docker compose -f docker-compose.yml -f docker-compose.strict.yml --env-file dev.env"
+# Machine-specific secrets (git-ignored) override dev.env when present.
+LOCAL_ENV=""
+[ -f local.env ] && LOCAL_ENV=" --env-file local.env"
+COMPOSE_DEV="docker compose -f docker-compose.yml -f docker-compose.dev.yml --env-file dev.env$LOCAL_ENV"
+COMPOSE_FULL="docker compose --env-file dev.env$LOCAL_ENV"
+COMPOSE_STRICT="docker compose -f docker-compose.yml -f docker-compose.strict.yml --env-file dev.env$LOCAL_ENV"
 
 require_jar() {
   local jar
