@@ -1,0 +1,139 @@
+/*
+ * ---license-start
+ * fc-demo-portal
+ * ---
+ * Copyright (c) 2022 - 2026 Contributors to the Eclipse Foundation
+ * ---
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License, Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * ---license-end
+ */
+
+/* Brand layer. Colours come from /branding via js/branding.js; these are the neutral defaults. */
+
+/* No flash of the default colours: the page stays hidden until branding.js has applied the brand
+   (it also reveals the page on error and after a safety timeout), and colour transitions are
+   suppressed while the brand is applied. */
+html:not([data-branded]) body { visibility: hidden; }
+html.brand-applying *, html.brand-applying *::before, html.brand-applying *::after { transition: none !important; }
+:root {
+    --brand-primary: #000094;
+    --brand-primary-dark: #00006b;
+    --brand-accent: #000094;
+}
+
+#top-header {
+    background-color: var(--brand-primary) !important;
+    border-bottom: 3px solid var(--brand-accent) !important;
+}
+#top-header .brand-logo {
+    height: 1.9rem;
+    width: auto;
+    margin-right: 0.6rem;
+    background: #fff;
+    border-radius: 4px;
+    padding: 2px;
+}
+#top-header .brand-organisation {
+    font-weight: 400;
+    opacity: 0.85;
+    margin-left: 0.6rem;
+    padding-left: 0.6rem;
+    border-left: 1px solid rgba(255, 255, 255, 0.4);
+    font-size: 0.95rem;
+}
+.brand-card-logo {
+    max-height: 4.5rem;
+    max-width: 12rem;
+}
+.brand-icon {
+    color: var(--brand-primary);
+}
+
+/* Primary actions follow the brand colour */
+.btn-primary {
+    background-color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: var(--brand-primary-dark) !important;
+    border-color: var(--brand-primary-dark) !important;
+}
+.btn-outline-primary {
+    color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+}
+.btn-outline-primary:hover {
+    color: #fff !important;
+    background-color: var(--brand-primary) !important;
+}
+a,
+.page-link {
+    color: var(--brand-primary);
+}
+.page-item.active .page-link {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+}
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--brand-accent) 25%, transparent);
+}
+
+/* Sidebar markers use the accent colour */
+#sidebar-wrapper .list-group-item-action:hover,
+#sidebar-wrapper .list-group-item-action.active-page {
+    border-left-color: var(--brand-accent) !important;
+}
+
+/* Footer */
+.brand-footer {
+    font-size: 0.8rem;
+    color: #6c757d;
+    text-align: center;
+    padding: 1.25rem 1rem;
+}
+.brand-footer a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* Bootstrap "primary" utilities and controls used by the pages */
+.text-primary { color: var(--brand-primary) !important; }
+.bg-primary { background-color: var(--brand-primary) !important; }
+.border-primary { border-color: var(--brand-primary) !important; }
+.form-check-input:checked {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+}
+.form-check-input:focus {
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--brand-accent) 25%, transparent);
+}
+
+/* Landing panel and a footer that sits at the bottom of the content column */
+#page-content-wrapper {
+    display: flex;
+    flex-direction: column;
+}
+#page-content-wrapper > .brand-footer {
+    margin-top: auto;
+}
+.brand-landing {
+    max-width: 44rem;
+    border-left: 4px solid var(--brand-accent);
+}
+.brand-credit {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    opacity: 0.85;
+}

@@ -1,0 +1,17 @@
+# Uganda Martyrs University (UMU) branding for the portal.
+# Activate with SPRING_PROFILES_ACTIVE=umu (docker/dev.env sets PORTAL_PROFILE=umu).
+#
+# PLACEHOLDER PALETTE: the two colours below are not taken from an official UMU brand guide.
+# Replace primary-colour / accent-colour with the official values, and set logo-url to a logo
+# UMU has approved for this use (e.g. drop it in static/images/ and use /images/umu-logo.svg).
+portal:
+  branding:
+    name: UMU Data Catalogue
+    organisation: Uganda Martyrs University
+    tagline: Sign in with your UMU account to discover and publish university services, data and records.
+    primary-colour: "#12355B"   # placeholder: deep navy
+    accent-colour: "#C8A13A"    # placeholder: gold
+    logo-url: ""
+    support-url: https://umu.ac.ug
+    footer-text: Uganda Martyrs University · Nkozi, Uganda
+    credit: Built by Robert Bakyayita

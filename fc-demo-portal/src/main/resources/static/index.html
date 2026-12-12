@@ -27,12 +27,13 @@
         <link href="css/lib/styles.css" rel="stylesheet" />
         <!-- Bootstrap Icons (local) -->
         <link rel="stylesheet" href="css/lib/bootstrap-icons.min.css">
+        <!-- Deploy-time branding (colours, name, logo) -->
+        <link href="css/branding.css" rel="stylesheet" />
         <style>
             body {
                 background-color: #f8f9fa;
             }
             #top-header {
-                background-color: #000094;
                 color: #fff;
                 padding: 0.7rem 1.25rem;
                 font-size: 1.1rem;
@@ -51,22 +52,33 @@
     <body>
         <!-- Same header as logged-in page -->
         <div id="top-header">
-            <i class="bi bi-collection me-2"></i>Federated Catalogue
+            <img class="brand-logo" data-brand-logo alt="" style="display:none">
+            <i class="bi bi-collection me-2" data-brand-icon></i>
+            <span data-brand="name">Federated Catalogue</span>
+            <span class="brand-organisation" data-brand="organisation" data-brand-hide-empty style="display:none"></span>
         </div>
 
         <!-- Centered login card -->
         <div class="login-card">
             <div class="card shadow-sm">
                 <div class="card-body text-center p-5">
-                    <i class="bi bi-shield-lock" style="font-size: 3rem; color: #000094;"></i>
-                    <h4 class="mt-3 mb-2">Welcome</h4>
-                    <p class="text-muted mb-4">Please log in to access the Federated Catalogue.</p>
+                    <img class="brand-card-logo mb-2" data-brand-logo alt="" style="display:none">
+                    <i class="bi bi-shield-lock brand-icon" style="font-size: 3rem;" data-brand-icon></i>
+                    <h4 class="mt-3 mb-1">Welcome</h4>
+                    <p class="fw-semibold mb-2" data-brand="name">Federated Catalogue</p>
+                    <p class="text-muted mb-4" data-brand="tagline">Please log in to access the Federated Catalogue.</p>
                     <a class="btn btn-primary px-4" href="menu.html">Login</a>
                 </div>
+            </div>
+            <div class="brand-footer">
+                <span data-brand="footerText" data-brand-hide-empty style="display:none"></span>
+                <a data-brand-support style="display:none" class="ms-2" target="_blank" rel="noopener">Help</a>
+                    <div class="brand-credit" data-brand="credit" data-brand-hide-empty style="display:none"></div>
             </div>
         </div>
 
         <!-- Bootstrap core JS-->
         <script src="js/lib/bootstrap.bundle.min.js"></script>
+        <script src="js/branding.js"></script>
     </body>
 </html>

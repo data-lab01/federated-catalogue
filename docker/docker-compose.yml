@@ -244,6 +244,9 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI: "http://key-server:8090/realms/${KEYCLOAK_REALM:-federated-catalogue-realm}"
       FEDERATED_CATALOGUE_BASE_URI: "http://fc-server:8081"
       LOGGING_FILE_NAME: /tmp/federated-catalogue.log
+      # Branding profile, e.g. "umu" (fc-demo-portal/src/main/resources/application-umu.yml).
+      # Empty keeps the neutral Federated Catalogue look.
+      SPRING_PROFILES_ACTIVE: "${PORTAL_PROFILE:-}"
     volumes:
       - ./logs:/logs
     ports:

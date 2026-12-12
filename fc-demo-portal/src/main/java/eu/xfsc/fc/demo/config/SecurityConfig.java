@@ -44,6 +44,8 @@ public class SecurityConfig {
         		  .requestMatchers(antMatcher("/index.html")).permitAll()
         		  .requestMatchers(antMatcher("/css/**")).permitAll()
         		  .requestMatchers(antMatcher("/js/**")).permitAll()
+        		  .requestMatchers(antMatcher("/images/**")).permitAll()
+        		  .requestMatchers(antMatcher(HttpMethod.GET, "/branding")).permitAll()
         		  .requestMatchers(antMatcher("/admin/**")).authenticated()
 		  .anyRequest().authenticated()
        	  )

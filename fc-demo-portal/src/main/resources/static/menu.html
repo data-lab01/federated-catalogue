@@ -41,7 +41,6 @@
         <style>
             /* Full-width header */
             #top-header {
-                background-color: #000094;
                 color: #fff;
                 border-bottom: none;
                 padding: 0.7rem 1.25rem;
@@ -207,12 +206,17 @@
                 margin-left: 0 !important;
             }
         </style>
+        <!-- Deploy-time branding (colours, name, logo); after the inline styles so it takes precedence -->
+        <link href="css/branding.css" rel="stylesheet" />
     </head>
     <body>
         <!-- Full-width header -->
         <div id="top-header">
             <div class="header-title">
-                <i class="bi bi-collection me-2"></i>Federated Catalogue
+                <img class="brand-logo" data-brand-logo alt="" style="display:none">
+                <i class="bi bi-collection me-2" data-brand-icon></i>
+                <span data-brand="name">Federated Catalogue</span>
+                <span class="brand-organisation" data-brand="organisation" data-brand-hide-empty style="display:none"></span>
             </div>
             <div class="d-flex align-items-center">
                 <div class="dropdown">
@@ -260,7 +264,21 @@
             <div id="page-content-wrapper">
                 <div class="container-fluid">
                     <h4 class="mt-3 mb-3" id="page-title"></h4>
-                    <div id="nav-placeholder"></div>
+                    <div id="nav-placeholder">
+                        <!-- Landing panel, replaced when a menu item is opened -->
+                        <div class="brand-landing card shadow-sm">
+                            <div class="card-body p-4">
+                                <h5 class="mb-1">Welcome to <span data-brand="name">Federated Catalogue</span></h5>
+                                <p class="text-muted mb-3" data-brand="organisation" data-brand-hide-empty style="display:none"></p>
+                                <p class="mb-0">Choose an item from the menu to manage participants, users and roles.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="brand-footer">
+                    <span data-brand="footerText" data-brand-hide-empty style="display:none"></span>
+                    <a data-brand-support style="display:none" class="ms-2" target="_blank" rel="noopener">Help</a>
+                    <div class="brand-credit" data-brand="credit" data-brand-hide-empty style="display:none"></div>
                 </div>
             </div>
         </div>
@@ -270,6 +288,7 @@
 
         <!-- Core theme JS-->
         <script src="js/scripts.js"></script>
+        <script src="js/branding.js"></script>
          <script>
            function loadPage(page, name){
              $("#page-title").text(name);

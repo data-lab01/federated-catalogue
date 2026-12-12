@@ -19,11 +19,15 @@ package eu.xfsc.fc.demo;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+
+import eu.xfsc.fc.demo.config.BrandingProperties;
 
 /**
  * The Application class.
  */
 @SpringBootApplication
+@EnableConfigurationProperties(BrandingProperties.class)
 public class CatalogueDemoApplication {
   /**
    * The main Method.
