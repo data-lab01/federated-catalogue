@@ -15,12 +15,16 @@
 # ---license-end
 ###
 
-{{- if .Values.keycloak.extraVolumes -}}
+{{- if .Values.keycloak.extraVolumes }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ .Values.keycloak.fullnameOverride }}-realm-configmap
 data:
   {{ .Values.keycloak.realmFile }}: |-
+{{- if .Values.keycloak.realmJson }}
+{{ .Values.keycloak.realmJson | indent 4 }}
+{{- else }}
 {{ .Files.Get .Values.keycloak.realmFile | indent 4 }}
+{{- end }}
 {{- end }}      

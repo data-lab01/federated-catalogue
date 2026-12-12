@@ -33,6 +33,10 @@ spec:
       labels:
         {{- include "fc-service.portal.selectorLabels" . | nindent 8 }}
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: {{ include "fc-service.portal.fullname" . }}
           image: "{{ .Values.portal.image.repository }}:{{ .Values.portal.image.tag | default .Chart.AppVersion }}"
@@ -49,6 +53,9 @@ spec:
               value: "https://{{ .Values.hosts.keycloak }}/auth/realms/{{ .Values.keycloak.realm }}"
             - name: FEDERATED_CATALOGUE_BASE_URI
               value: {{ .Values.portal.fcBaseUri }}
+            {{- with .Values.portal.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.portal.service.port }}

@@ -238,6 +238,10 @@ postgresql:
     username: keycloak
     password: keycloak
     database: postgres
+    # Name of a pre-created Secret holding the database password under key "password".
+    # When set, the chart does not create its own Secret and ignores the passwords above.
+    # The Secret must still be named as keycloak.database.existingSecret expects.
+    existingSecret: ""
   persistence:
     enabled: true
     size: 10Gi
@@ -249,6 +253,9 @@ keycloak:
   # Realm configuration — set realm to "gaia-x" to keep legacy deployments
   realm: federated-catalogue-realm
   realmFile: fc-realm.json
+  # Realm JSON supplied at install time, overriding realmFile. Use it for an organisation's own
+  # realm without editing the chart: --set-file keycloak.realmJson=path/to/realm.json
+  realmJson: ""
 
   # Use official Keycloak image from quay.io
   image:
@@ -341,6 +348,10 @@ portal:
     pullPolicy: IfNotPresent
   # keycloakIssuerUri is constructed from hosts.keycloak in portal-deployment.yaml
   fcBaseUri: http://fc-service:8081
+  # Extra environment variables for the portal, e.g. a branding profile:
+  #   - name: SPRING_PROFILES_ACTIVE
+  #     value: umu
+  extraEnv: []
   strategy:
     type: RollingUpdate
     rollingUpdate:
