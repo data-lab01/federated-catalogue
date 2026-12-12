@@ -29,6 +29,10 @@ import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_ADMIN_ROLE;
 import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_USER_ADMIN_ROLE;
 import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX;
 import static eu.xfsc.fc.server.util.CommonConstants.ASSET_ADMIN_ROLE;
+import static eu.xfsc.fc.server.util.CommonConstants.ADMIN_ALL;
+import static eu.xfsc.fc.server.util.CommonConstants.ASSET_DELETE;
+import static eu.xfsc.fc.server.util.CommonConstants.ASSET_READ;
+import static eu.xfsc.fc.server.util.CommonConstants.PREFIX;
 import static eu.xfsc.fc.server.util.TestCommonConstants.DEFAULT_PARTICIPANT_ID;
 import static eu.xfsc.fc.server.util.TestCommonConstants.ASSET_ADMIN_ROLE_WITH_PREFIX;
 import static org.apache.http.HttpStatus.SC_CREATED;
@@ -478,6 +482,82 @@ public class UsersControllerTest {
         assertNotNull(error);
         assertEquals("User does not have permission to execute this request.", error.getMessage());
     }
+    // --- Privilege-escalation regression tests ---------------------------------------------------
+    // /users/{id}/roles used to fall outside the "/users/*" matcher, and roles without an explicit
+    // rule (ADMIN_ALL, ASSET_*, SCHEMA_*, ...) were assignable by anyone. A plain ASSET_READ user
+    // could grant itself ADMIN_ALL.
+
+    @Test
+    @WithMockUser(authorities = {PREFIX + ASSET_READ})
+    public void readOnlyUserCannotUpdateRoles() throws Exception {
+        mockMvc
+            .perform(MockMvcRequestBuilders.put("/users/{userId}/roles", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(List.of(ADMIN_ALL)))
+                .with(csrf()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(authorities = {PREFIX + ASSET_READ})
+    public void readOnlyUserCannotReadRoles() throws Exception {
+        mockMvc
+            .perform(MockMvcRequestBuilders.get("/users/{userId}/roles", UUID.randomUUID().toString()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockJwtAuth(authorities = {PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX, PREFIX + ASSET_READ},
+        claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+            @StringClaim(name = "participant_id", value = DEFAULT_PARTICIPANT_ID)})))
+    public void userAdminCannotGrantAdminAll() throws Exception {
+        assertRoleUpdateStatus("esc1", List.of(ADMIN_ALL), HttpStatus.SC_FORBIDDEN);
+    }
+
+    @Test
+    @WithMockJwtAuth(authorities = {PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX, PREFIX + ASSET_READ},
+        claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+            @StringClaim(name = "participant_id", value = DEFAULT_PARTICIPANT_ID)})))
+    public void userAdminCannotGrantPermissionItDoesNotHold() throws Exception {
+        assertRoleUpdateStatus("esc2", List.of(ASSET_DELETE), HttpStatus.SC_FORBIDDEN);
+    }
+
+    @Test
+    @WithMockJwtAuth(authorities = {PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX, PREFIX + ASSET_READ},
+        claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+            @StringClaim(name = "participant_id", value = DEFAULT_PARTICIPANT_ID)})))
+    public void userAdminCanGrantPermissionItHolds() throws Exception {
+        assertRoleUpdateStatus("esc3", List.of(ASSET_READ), HttpStatus.SC_OK);
+    }
+
+    @Test
+    @WithMockUser(authorities = {CATALOGUE_ADMIN_ROLE_WITH_PREFIX})
+    public void catalogueAdminCanGrantAdminAll() throws Exception {
+        assertRoleUpdateStatus("esc4", List.of(ADMIN_ALL), HttpStatus.SC_OK);
+    }
+
+    private void assertRoleUpdateStatus(String name, List<String> roles, int expectedStatus) throws Exception {
+        User user = getTestUser(name, name);
+        String userId = UUID.randomUUID().toString();
+        setupKeycloak(HttpStatus.SC_OK, user, userId);
+        UserProfile existed = userDao.create(user);
+        List<RoleRepresentation> granted = new ArrayList<>();
+        roles.forEach(r -> granted.add(new RoleRepresentation(r, r, false)));
+        when(roleScopeResource.listAll()).thenReturn(granted);
+        // Make the fine-grained roles known to the mocked Keycloak client, so that a 4xx here
+        // can only come from the authorization rules, not from role validation.
+        List<RoleRepresentation> known = new ArrayList<>(getAllRoles());
+        known.addAll(granted);
+        when(rolesResource.list()).thenReturn(known);
+
+        mockMvc
+            .perform(MockMvcRequestBuilders.put("/users/{userId}/roles", existed.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(roles))
+                .with(csrf()))
+            .andExpect(status().is(expectedStatus));
+    }
+
     @Test
     @WithMockUser(authorities = {CATALOGUE_ADMIN_ROLE_WITH_PREFIX})
     public void updateNonexistentUserRolesShouldReturnNotFoundResponse() throws Exception {

@@ -155,7 +155,9 @@ public class SecurityConfig {
             	.hasAnyRole(CATALOGUE_ADMIN_ROLE, PARTICIPANT_ADMIN_ROLE, PARTICIPANT_USER_ADMIN_ROLE)
 
           // User APIs
-          .requestMatchers("/users", "/users/*")
+          // `/users/**` (not `/users/*`) so sub-resources such as /users/{id}/roles are gated too;
+          // a single-segment matcher let them fall through to anyRequest().authenticated().
+          .requestMatchers("/users", "/users/**")
               .hasAnyRole(CATALOGUE_ADMIN_ROLE, PARTICIPANT_ADMIN_ROLE, PARTICIPANT_USER_ADMIN_ROLE)
 
           // Roles APIs

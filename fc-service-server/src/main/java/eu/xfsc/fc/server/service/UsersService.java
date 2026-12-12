@@ -24,6 +24,9 @@ import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_ADMIN_ROLE_WITH
 import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_USER_ADMIN_ROLE;
 import static eu.xfsc.fc.server.util.CommonConstants.PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX;
 import static eu.xfsc.fc.server.util.CommonConstants.ASSET_ADMIN_ROLE;
+import static eu.xfsc.fc.server.util.CommonConstants.ADMIN_ALL;
+import static eu.xfsc.fc.server.util.CommonConstants.ADMIN_ALL_WITH_PREFIX;
+import static eu.xfsc.fc.server.util.CommonConstants.PREFIX;
 import static eu.xfsc.fc.server.util.SessionUtils.checkParticipantAccess;
 import static eu.xfsc.fc.server.util.SessionUtils.getSessionUserId;
 import static eu.xfsc.fc.server.util.SessionUtils.getSessionUserRoles;
@@ -308,7 +311,31 @@ public class UsersService implements UsersApiDelegate {
           log.debug("doCheckRoleAssignmentRule.fails for assigning role :{};",PARTICIPANT_USER_ADMIN_ROLE );
           throwAccessDeniedException(PARTICIPANT_USER_ADMIN_ROLE);
         }
+        break;
 
+      case ADMIN_ALL:
+
+        if (!sessionUserRoles.stream()
+            .anyMatch(List.of(CATALOGUE_ADMIN_ROLE_WITH_PREFIX, ADMIN_ALL_WITH_PREFIX)::contains)) {
+          log.debug("doCheckRoleAssignmentRule.fails for assigning role :{};", ADMIN_ALL);
+          throwAccessDeniedException(ADMIN_ALL);
+        }
+        break;
+
+      default:
+        // Deny by default: any role not covered above (fine-grained ASSET_*/SCHEMA_*/QUERY_EXECUTE
+        // permissions, composites, roles added later) may be granted only by a catalogue admin or
+        // ADMIN_ALL holder, or by a user admin who already holds that role. A caller can never
+        // grant a permission it does not have itself.
+        boolean isCatalogueAdmin = sessionUserRoles.stream()
+            .anyMatch(List.of(CATALOGUE_ADMIN_ROLE_WITH_PREFIX, ADMIN_ALL_WITH_PREFIX)::contains);
+        boolean isUserAdminHoldingRole = sessionUserRoles.stream()
+            .anyMatch(List.of(PARTICIPANT_ADMIN_ROLE_WITH_PREFIX, PARTICIPANT_USER_ADMIN_ROLE_WITH_PREFIX)::contains)
+            && sessionUserRoles.contains(PREFIX + roleToUpdate);
+        if (!isCatalogueAdmin && !isUserAdminHoldingRole) {
+          log.debug("doCheckRoleAssignmentRule.fails for assigning role :{};", roleToUpdate);
+          throwAccessDeniedException(roleToUpdate);
+        }
     }
 
   }
