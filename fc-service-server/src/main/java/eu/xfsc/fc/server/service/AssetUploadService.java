@@ -45,6 +45,9 @@ import org.springframework.stereotype.Service;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import eu.xfsc.fc.api.FcMediaTypes;
@@ -111,6 +114,7 @@ public class AssetUploadService {
         String normalizedContentType = normalizeContentType(contentType);
 
         if (!rdfDetector.isRdf(normalizedContentType, content)) {
+            rejectMalformedJson(content, normalizedContentType);
             return new UploadResult.AssetCreated(
                 handleNonRdfAsset(content, normalizedContentType, originalFilename, existingId));
         }
@@ -127,6 +131,51 @@ public class AssetUploadService {
 
         // Not an enrichment case; process as new RDF asset
         return new UploadResult.AssetCreated(handleCredential(content, normalizedContentType));
+    }
+
+    /**
+     * A non-RDF upload that declares a JSON media type ({@code application/json} or any
+     * {@code +json} suffix) must be one well-formed JSON document. Without this check, a truncated
+     * or otherwise unparseable body was stored as an opaque asset with 201 Created.
+     *
+     * @throws ClientException (HTTP 400) when the content is not well-formed JSON
+     */
+    private void rejectMalformedJson(byte[] content, String contentType) {
+        if (!isJsonMediaType(contentType)) {
+            return;
+        }
+        String reason;
+        try {
+            JsonNode node = objectMapper.reader()
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .readTree(content);
+            if (node != null && !node.isMissingNode()) {
+                return;
+            }
+            reason = "no JSON value found";
+        } catch (JsonProcessingException ex) {
+            reason = firstLine(ex.getOriginalMessage());
+        } catch (IOException ex) {
+            reason = firstLine(ex.getMessage());
+        }
+        log.debug("rejectMalformedJson; rejected {} upload: {}", contentType, reason);
+        throw new ClientException("Content declared as " + contentType + " is not well-formed JSON: " + reason);
+    }
+
+    private static boolean isJsonMediaType(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        String ct = contentType.strip().toLowerCase();
+        return MediaType.APPLICATION_JSON_VALUE.equals(ct) || ct.endsWith("+json");
+    }
+
+    private static String firstLine(String message) {
+        if (message == null) {
+            return "parse error";
+        }
+        int nl = message.indexOf('\n');
+        return nl < 0 ? message : message.substring(0, nl);
     }
 
     /**

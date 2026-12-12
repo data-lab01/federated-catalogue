@@ -41,6 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -165,6 +167,54 @@ public class AssetUploadControllerTest {
         assertEquals("application/json", asset.getContentType());
         assertNull(asset.getValidatorDids());
 
+        deleteAssetQuietly(asset.getAssetHash());
+    }
+
+    // Regression: malformed JSON declared as application/json used to be stored as a NON_RDF
+    // asset with 201 Created.
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{not json", "{\"a\": 1", "{} trailing", "   "})
+    @WithMockJwtAuth(authorities = {ASSET_CREATE_WITH_PREFIX}, claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+        @StringClaim(name = "participant_id", value = TEST_ISSUER)})))
+    public void postJsonBody_malformedJson_returnsBadRequest(String body) throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post("/assets")
+                .content(body)
+                .contentType(MediaType.APPLICATION_JSON)
+                .with(csrf())
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockJwtAuth(authorities = {ASSET_CREATE_WITH_PREFIX}, claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+        @StringClaim(name = "participant_id", value = TEST_ISSUER)})))
+    public void uploadMultipart_malformedJson_returnsBadRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "broken.json", "application/json",
+            "{\"name\": ".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/assets")
+                .file(file)
+                .with(csrf())
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockJwtAuth(authorities = {ASSET_CREATE_WITH_PREFIX}, claims = @OpenIdClaims(otherClaims = @Claims(stringClaims = {
+        @StringClaim(name = "participant_id", value = TEST_ISSUER)})))
+    public void postJsonBody_wellFormedPlainJson_returnsCreated() throws Exception {
+        byte[] content = "{\"kind\": \"well-formed-regression\"}".getBytes(StandardCharsets.UTF_8);
+
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.post("/assets")
+                .content(content)
+                .contentType(MediaType.APPLICATION_JSON)
+                .with(csrf())
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isCreated())
+            .andReturn();
+
+        Asset asset = objectMapper.readValue(result.getResponse().getContentAsString(), Asset.class);
         deleteAssetQuietly(asset.getAssetHash());
     }
 
