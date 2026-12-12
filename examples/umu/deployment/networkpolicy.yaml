@@ -1,0 +1,123 @@
+# Network isolation for the UMU catalogue namespace. Built by Robert Bakyayita.
+# Apply after the Helm release:  kubectl apply -n umu-catalogue -f networkpolicy.yaml
+#
+# Default: nothing may connect to any pod in the namespace. Then, only these paths are opened:
+#   ingress controller -> portal (8088), API (8081), Keycloak (8080)
+#   portal             -> API (8081), Keycloak (8080)
+#   API                -> Keycloak (8080), Fuseki (3030), PostgreSQL (5432)
+#   Keycloak           -> PostgreSQL (5432), Keycloak (7800, cluster cache, for more than one replica)
+# Fuseki and PostgreSQL are never reachable from outside the namespace.
+#
+# Requires a CNI that enforces NetworkPolicy (Calico, Cilium, ...). The ingress controller is
+# matched by its namespace name; adjust "traefik" if UMU runs it elsewhere.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-portal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fc-demo-portal
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 8088
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fc-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fc-demo-portal
+      ports:
+        - port: 8081
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-keycloak
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fc-demo-portal
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fc-service
+      ports:
+        - port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - port: 7800
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-fuseki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fc-fuseki
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fc-service
+      ports:
+        - port: 3030
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fc-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fc-service
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - port: 5432

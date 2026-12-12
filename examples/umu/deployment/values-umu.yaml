@@ -1,0 +1,275 @@
+# Uganda Martyrs University (UMU): production values for deployment/helm/fc-service.
+# Built by Robert Bakyayita.
+#
+# Install (see DEPLOYMENT.md for the full procedure):
+#   helm upgrade --install umu-catalogue deployment/helm/fc-service -n umu-catalogue \
+#     -f examples/umu/deployment/values-umu.yaml \
+#     --set-file keycloak.realmJson=examples/umu/deployment/umu-realm.json
+#
+# Every password and key comes from a Secret created by create-secrets.sh before install;
+# none of the chart's development defaults reach the cluster.
+#
+# PROPOSED NAMES: the host names and image registry below are proposals. Confirm them with
+# UMU ICT before go-live, and re-run build-realm.sh if the portal host changes.
+
+hosts:
+  fcService: "api.catalogue.umu.ac.ug"
+  keycloak: "login.catalogue.umu.ac.ug"
+  portal: "catalogue.umu.ac.ug"
+  did: "did.catalogue.umu.ac.ug"
+
+# ---------------------------------------------------------------------------------------------
+# Catalogue service (API)
+# ---------------------------------------------------------------------------------------------
+# One replica: the file store is a ReadWriteOnce volume. Running two needs a ReadWriteMany
+# storage class (see DEPLOYMENT.md, "Scaling").
+replicaCount: 1
+
+image:
+  # Images built from this branch, which carries the access-control and indexing fixes that
+  # the public images do not have yet. Pin by tag; never deploy "latest".
+  repository: registry.umu.ac.ug/catalogue/fc-service-server
+  tag: "2.1.0-umu.1"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: umu-registry
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+  hosts:
+    - host: "api.catalogue.umu.ac.ug"
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: umu-catalogue-api-tls
+      hosts:
+        - "api.catalogue.umu.ac.ug"
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1536Mi
+  limits:
+    cpu: "2"
+    memory: 3Gi
+
+persistence:
+  enabled: true
+  mountPath: /var/lib/fc-service/filestore
+  size: 50Gi
+  accessModes:
+    - ReadWriteOnce
+  # A Retain class, so the asset files survive "helm uninstall" or an accidental PVC delete.
+  storageClassName: umu-retain
+
+# The chart replaces this list as a whole, so it is restated in full. Neo4j settings are
+# left out: Fuseki is the graph store and the Neo4j driver is never opened.
+env:
+  - name: DATASTORE_FILE_PATH
+    value: /var/lib/fc-service/filestore
+  # The image starts with a plain "java -jar", so heap settings go in JAVA_TOOL_OPTIONS,
+  # which the JVM reads by itself. Heap follows the container limit.
+  - name: JAVA_TOOL_OPTIONS
+    value: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+  - name: FEDERATED_CATALOGUE_VERIFICATION_SIGNATURES
+    value: "true"
+  - name: GRAPHSTORE_IMPL
+    value: fuseki
+  - name: GRAPHSTORE_FUSEKI_URI
+    value: http://fc-fuseki:3030/ds
+  - name: KEYCLOAK_AUTH_SERVER_URL
+    value: http://fc-keycloak-headless:8080/auth
+  - name: KEYCLOAK_CREDENTIALS_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: fc-keycloak-client-secret
+        key: keycloak_client_secret
+  - name: SPRING_DATASOURCE_URL
+    value: jdbc:postgresql://fc-postgres:5432/postgres
+  - name: SPRING_DATASOURCE_USERNAME
+    value: keycloak
+  - name: SPRING_DATASOURCE_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: fc-postgres
+        key: password
+  # Messaging stays off until a subscriber exists to create the stream (TEST-PLAN.md, D-3).
+  - name: PUBLISHER_IMPL
+    value: none
+  - name: SUBSCRIBER_IMPL
+    value: none
+
+# ---------------------------------------------------------------------------------------------
+# PostgreSQL (Keycloak and catalogue metadata)
+# ---------------------------------------------------------------------------------------------
+postgresql:
+  fullnameOverride: fc-postgres
+  image:
+    repository: postgres
+    tag: "18.3"
+  auth:
+    username: keycloak
+    database: postgres
+    # Created by create-secrets.sh; the chart then creates no Secret of its own.
+    existingSecret: fc-postgres
+    # Blank on purpose: never fall back to the chart's development passwords.
+    postgresPassword: ""
+    password: ""
+  persistence:
+    enabled: true
+    size: 20Gi
+
+# ---------------------------------------------------------------------------------------------
+# Keycloak (UMU sign-in)
+# ---------------------------------------------------------------------------------------------
+keycloak:
+  fullnameOverride: fc-keycloak
+  replicas: 1
+  realm: umu
+  # The realm itself is passed at install time with --set-file keycloak.realmJson=...
+  image:
+    repository: quay.io/keycloak/keycloak
+    tag: "26.6.0"
+  command:
+    - "/opt/keycloak/bin/kc.sh"
+  args:
+    - "start"
+    - "--import-realm"
+  http:
+    enabled: true
+  hostname:
+    hostname: "login.catalogue.umu.ac.ug"
+    strict: false
+    strictBackchannel: false
+  proxy:
+    enabled: false
+  database:
+    vendor: postgres
+    hostname: fc-postgres
+    port: 5432
+    database: keycloak
+    username: keycloak
+    existingSecret: fc-postgres
+    existingSecretPasswordKey: password
+  # Bootstrap administrator from a Secret. After go-live, create named administrator accounts
+  # with two-factor sign-in and disable this one (DEPLOYMENT.md, "Go-live").
+  extraEnv: |-
+    - name: KC_BOOTSTRAP_ADMIN_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: umu-keycloak-admin
+          key: username
+    - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: umu-keycloak-admin
+          key: password
+    - name: KC_PROXY_HEADERS
+      value: xforwarded
+    - name: KC_HOSTNAME
+      value: "{{ .Values.hostname.hostname }}"
+    - name: KC_HOSTNAME_STRICT
+      value: "false"
+    - name: KC_HEALTH_ENABLED
+      value: "true"
+    - name: KC_METRICS_ENABLED
+      value: "true"
+    - name: JAVA_OPTS_APPEND
+      value: "-XX:MaxRAMPercentage=70"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    rules:
+      - host: "login.catalogue.umu.ac.ug"
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - hosts:
+          - "login.catalogue.umu.ac.ug"
+        secretName: umu-catalogue-login-tls
+  service:
+    type: ClusterIP
+    httpPort: 8080
+
+# ---------------------------------------------------------------------------------------------
+# Portal (UMU Data Catalogue)
+# ---------------------------------------------------------------------------------------------
+portal:
+  fullnameOverride: fc-demo-portal
+  # Two replicas behind sticky sessions: sign-in sessions live in each portal's memory.
+  replicaCount: 2
+  image:
+    repository: registry.umu.ac.ug/catalogue/fc-demo-portal
+    tag: "2.1.0-umu.1"
+    pullPolicy: IfNotPresent
+  fcBaseUri: http://fc-service:8081
+  extraEnv:
+    - name: SPRING_PROFILES_ACTIVE
+      value: umu
+    - name: JAVA_TOOL_OPTIONS
+      value: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+  tls:
+    secretName: umu-catalogue-portal-tls
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: fc-demo-portal
+            topologyKey: kubernetes.io/hostname
+
+# ---------------------------------------------------------------------------------------------
+# did:web
+# ---------------------------------------------------------------------------------------------
+# Off: UMU's identifier is did:web:umu.ac.ug, which resolves to
+# https://umu.ac.ug/.well-known/did.json on the main university website, not to this cluster.
+# Enabling the chart's DID server would create a different identifier
+# (did:web:did.catalogue.umu.ac.ug). See DEPLOYMENT.md, "Organisation identifier".
+did:
+  enabled: false
+
+# ---------------------------------------------------------------------------------------------
+# Fuseki (graph store)
+# ---------------------------------------------------------------------------------------------
+fuseki:
+  fullnameOverride: fc-fuseki
+  image:
+    repository: ghcr.io/eclipse-xfsc/federated-catalogue/fc-fuseki
+    tag: "6.2.0"
+  dataset: ds
+  javaOptions: "-Xmx2g"
+  persistence:
+    size: 30Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 2Gi
+    limits:
+      cpu: "1500m"
+      memory: 3Gi
