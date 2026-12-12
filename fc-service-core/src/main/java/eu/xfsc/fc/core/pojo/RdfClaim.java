@@ -85,8 +85,61 @@ public class RdfClaim {
       return triple == null ? extractValue(object) : nodeValue(triple.getObject());
   }
 
+  /**
+   * Renders the claim as one N-Triples/Turtle statement, as parsed by
+   * {@link eu.xfsc.fc.core.util.ClaimValidator}.
+   *
+   * <p>The internal claim format stores blank nodes as their raw label (see
+   * {@link eu.xfsc.fc.core.util.RdfNodeMapper#rdf2String}), which is not valid Turtle: written out
+   * as-is, a blank node made any credential with nested objects fail to parse (HTTP 500). Here
+   * blank nodes get the {@code _:} prefix, and their labels are escaped to the Turtle
+   * BLANK_NODE_LABEL grammar. Equal labels still map to the same node, so the nested structure
+   * survives the round trip.</p>
+   */
   public String asTriple() {
-    return String.format("%s %s %s . \n", getSubjectString(), getPredicateString(), getObjectString());
+    return String.format("%s %s %s . \n",
+        turtleTerm(getSubject(), subject), turtleTerm(getPredicate(), predicate), turtleTerm(getObject(), object));
+  }
+
+  private static String turtleTerm(RDFNode node, String encoded) {
+    boolean blank = node != null ? node.isAnon() : isRawBlankLabel(encoded);
+    if (blank) {
+      return "_:" + toBlankNodeLabel(encoded.strip());
+    }
+    return encoded;
+  }
+
+  /**
+   * In the string-only internal format (claims built without a Jena node, e.g. by
+   * {@code JenaAllTriplesExtractor}) an IRI starts with {@code <}, a literal with {@code "}, and
+   * anything else is a raw blank-node label. A term that already carries {@code _:} is left as is.
+   * Surrounding whitespace is ignored, as Turtle ignores it.
+   */
+  private static boolean isRawBlankLabel(String encoded) {
+    if (encoded == null) {
+      return false;
+    }
+    String term = encoded.strip();
+    return !term.isEmpty() && !term.startsWith("<") && !term.startsWith("\"") && !term.startsWith("_:");
+  }
+
+  /**
+   * Escapes a raw blank-node label into characters valid in a Turtle BLANK_NODE_LABEL. Letters,
+   * digits and '_' pass through; any other character becomes {@code -<hex code point>-}. Two
+   * distinct labels never escape to the same string.
+   */
+  static String toBlankNodeLabel(String raw) {
+    // Constant 'b' prefix: a label may not start with '-', and a fixed prefix keeps the mapping
+    // injective (a conditional prefix would let "-x" and "b-x" collide).
+    StringBuilder sb = new StringBuilder(raw.length() + 1).append('b');
+    raw.codePoints().forEach(cp -> {
+      if ((cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9') || cp == '_') {
+        sb.appendCodePoint(cp);
+      } else {
+        sb.append('-').append(Integer.toHexString(cp)).append('-');
+      }
+    });
+    return sb.toString();
   }
 
   @Override

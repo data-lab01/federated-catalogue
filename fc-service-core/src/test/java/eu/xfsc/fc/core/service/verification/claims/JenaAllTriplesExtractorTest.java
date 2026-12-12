@@ -20,6 +20,7 @@ package eu.xfsc.fc.core.service.verification.claims;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.xfsc.fc.core.pojo.ContentAccessorDirect;
@@ -112,6 +113,35 @@ class JenaAllTriplesExtractorTest {
     assertFalse(claims.isEmpty());
     assertEquals(1, claims.size());
     assertEquals("<http://example.org/item1>", claims.getFirst().getSubjectString());
+  }
+
+  @Test
+  void extractClaims_namedGraphContent_isIndexed() {
+    // Same shape as a VC 1.1 presentation: the embedded credential lives in a named graph
+    // ("@container": "@graph"). Those claims used to be dropped, leaving only the envelope.
+    String jsonLd = """
+        {
+          "@context": {
+            "ex": "http://example.org/",
+            "credential": {"@id": "ex:credential", "@container": "@graph"}
+          },
+          "@id": "http://example.org/presentation1",
+          "credential": {
+            "@id": "http://example.org/participant1",
+            "ex:address": {"ex:locality": "Nkozi"}
+          }
+        }
+        """;
+
+    List<RdfClaim> claims = extractor.extractClaims(new ContentAccessorDirect(jsonLd));
+
+    assertTrue(claims.stream().anyMatch(c -> c.getObjectString().equals("\"Nkozi\"")),
+        "nested claim inside the named graph must be extracted: " + claims);
+    assertTrue(claims.stream().anyMatch(c -> c.getSubjectString().equals("<http://example.org/participant1>")
+        && c.getPredicateString().equals("<http://example.org/address>")),
+        "named-graph subject must be extracted: " + claims);
+    assertTrue(claims.stream().anyMatch(c -> c.getSubjectString().equals("<http://example.org/presentation1>")),
+        "default-graph envelope must still be extracted: " + claims);
   }
 
   @Test

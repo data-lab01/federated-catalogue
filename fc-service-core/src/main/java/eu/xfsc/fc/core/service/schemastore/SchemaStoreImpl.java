@@ -102,8 +102,10 @@ public class SchemaStoreImpl implements SchemaStore {
   private static final Map<SchemaType, ContentAccessor> COMPOSITE_SCHEMAS = new ConcurrentHashMap<>();
   private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
 
+  // synchronized: the startup scheduler and other callers (e.g. test setup) can run this at the
+  // same time; both would see an empty table and race to insert the same default schemas.
   @Override
-  public int initializeDefaultSchemas() {
+  public synchronized int initializeDefaultSchemas() {
     log.debug("initializeDefaultSchemas.enter");
     int count = 0;
     int found = dao.getSchemaCount();
@@ -129,18 +131,26 @@ public class SchemaStoreImpl implements SchemaStore {
       if (bundle.config().validationType() != ValidationType.SHACL) {
         continue;
       }
-      if (bundle.ontology() != null) {
-        addSchema(bundle.ontology());
+      if (bundle.ontology() != null && addBundleSchema(bundle, bundle.ontology(), "ontology")) {
         cnt++;
-        log.debug("addSchemasFromBundles; added ontology for bundle '{}'", bundle.config().id());
       }
-      if (bundle.shapes() != null) {
-        addSchema(bundle.shapes());
+      if (bundle.shapes() != null && addBundleSchema(bundle, bundle.shapes(), "shapes")) {
         cnt++;
-        log.debug("addSchemasFromBundles; added shapes for bundle '{}'", bundle.config().id());
       }
     }
     return cnt;
+  }
+
+  /** Adds one bundle schema; an already-present schema is skipped, as for directory schemas. */
+  private boolean addBundleSchema(TrustFrameworkBundle bundle, ContentAccessor schema, String kind) {
+    try {
+      addSchema(schema);
+      log.debug("addSchemasFromBundles; added {} for bundle '{}'", kind, bundle.config().id());
+      return true;
+    } catch (ConflictException ex) {
+      log.debug("addSchemasFromBundles; skipping duplicate {} for bundle '{}'", kind, bundle.config().id());
+      return false;
+    }
   }
 
   private int addSchemasFromDirectory(String path) throws IOException {

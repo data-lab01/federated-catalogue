@@ -28,6 +28,8 @@ import java.util.List;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
@@ -36,6 +38,8 @@ import org.apache.jena.rdf.model.StmtIterator;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RiotException;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -84,9 +88,13 @@ public class JenaAllTriplesExtractor implements ClaimExtractor {
     for (Lang lang : toTry) {
       try {
         assertNoDoctype(body, lang);
-        Model model = ModelFactory.createDefaultModel();
-        RDFParser.fromString(body, lang).parse(model);
-        return model;
+        // Parse into a dataset, not a Model: a Model keeps only the default graph, and Jena drops
+        // named-graph quads there. VC 1.1 JSON-LD puts each embedded credential of a presentation
+        // in a named graph ("verifiableCredential": {"@container": "@graph"}), so its claims
+        // (credentialSubject, nested addresses, ...) were silently lost. Index the union.
+        DatasetGraph dataset = DatasetGraphFactory.create();
+        RDFParser.fromString(body, lang).parse(dataset);
+        return unionOfAllGraphs(dataset);
       } catch (RiotException ex) {
         log.debug("parseWithFallback; lang {} failed: {}", lang, ex.getMessage());
         lastException = ex;
@@ -96,6 +104,20 @@ public class JenaAllTriplesExtractor implements ClaimExtractor {
       throw lastException;
     }
     throw new RiotException("RDF parsing failed: no supported format matched");
+  }
+
+  /**
+   * Flattens the default graph and every named graph into one model. A triple present in
+   * several graphs is kept once. Blank-node graph names remain linked: the presentation still
+   * points at the credential's graph node via {@code cred:verifiableCredential}.
+   */
+  private static Model unionOfAllGraphs(DatasetGraph dataset) {
+    Model union = ModelFactory.createDefaultModel();
+    Graph target = union.getGraph();
+    dataset.getDefaultGraph().find().forEachRemaining(target::add);
+    dataset.findNG(Node.ANY, Node.ANY, Node.ANY, Node.ANY)
+        .forEachRemaining(quad -> target.add(quad.asTriple()));
+    return union;
   }
 
   /**
