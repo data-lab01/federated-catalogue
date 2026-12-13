@@ -324,9 +324,9 @@ Content-Type: application/sparql-query
 ```
 DROP ALL
 ```
-HTTP *
+HTTP 400
 [Asserts]
-status >= 400
+jsonpath "$.message" contains "updates are not allowed"
 
 # QRY-05  ... and the graph is intact afterwards
 POST {{baseUrl}}/query

@@ -279,8 +279,8 @@ kubectl -n umu-catalogue exec fc-postgres-0 -- \
 | F-3 | Eight chart templates rendered `###apiVersion:` (the licence header swallowed the line break), so Kubernetes would have rejected the realm ConfigMap and the API and portal Ingresses. | **Fixed** in this branch; all renders now pass schema validation. |
 | F-4 | The prod realm names a login theme (`federated-catalogue-realm`) that does not exist; Keycloak logs an error and falls back. | UMU realm uses `keycloak`; a UMU login theme can be added later. |
 | F-5 | Keycloak and the catalogue share one database account, which is also the database superuser. | Next iteration: separate database users with privileges on their own database only. |
-| F-6 | `/query` returns 500 instead of 400 for unsupported or update statements (`TEST-PLAN.md`, D-2). | Fix before opening query access widely; no data is changed by it. |
-| F-7 | With messaging on and no subscriber, publishing returns 503 (`TEST-PLAN.md`, D-3). | Messaging stays off (`PUBLISHER_IMPL=none`) until a subscriber is deployed. |
+| F-6 | `/query` returned 500 instead of 400 for unsupported or update statements (`TEST-PLAN.md`, D-2). | **Fixed on this branch:** statements are checked before they reach the graph store; updates and non-SELECT forms get 400 with the reason. |
+| F-7 | With messaging on and no subscriber, change notifications failed with 503 (`TEST-PLAN.md`, D-3). | **Fixed on this branch:** the publisher creates its stream when missing. Messaging stays off for UMU (`PUBLISHER_IMPL=none`) until a system consumes the notifications. |
 | F-8 | The bootstrap Keycloak administrator is a shared account. | Disable it at go-live (§7, step 1). |
 | F-9 | Two-factor sign-in is not yet enforced for administrators by policy. | Require OTP for `Ro-MU-CA` and `Ro-MU-A` holders (required action now; a conditional OTP flow later). |
 | F-10 | PostgreSQL starts as root to initialise its data directory (chart comment explains why). | Accepted; it is reachable only from the API and Keycloak (H-3). |

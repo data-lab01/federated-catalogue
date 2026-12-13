@@ -101,7 +101,7 @@ Expected values are HTTP status codes from the catalogue API unless noted.
 | QRY-01 | Run a query | Registrar | 200 | ✅ Pass |
 | QRY-02 | Run a query without permission | Student | 403 | ✅ Pass |
 | QRY-03 | Run a query without permission | Librarian | 403 | ✅ Pass |
-| QRY-04 | `DROP ALL` through the query API | Quality Assurance | refused (≥ 400) | ✅ Pass ¹ |
+| QRY-04 | `DROP ALL` through the query API | Quality Assurance | 400 "updates are not allowed" | ✅ Pass ¹ |
 | QRY-05 | Graph intact after QRY-04 | Quality Assurance | count = 10 | ✅ Pass |
 
 ### Accounts and roles
@@ -132,8 +132,8 @@ Expected values are HTTP status codes from the catalogue API unless noted.
 | ADM-04 | Change trust-framework settings | ICT Director | 403 | ✅ Pass |
 | ADM-05 | Add a schema / read schemas | Director of Research | 403 / 200 | ✅ Pass |
 
-¹ The statement is refused and the graph is unchanged, but the API answers **500** instead of 400.
-Tracked as defect D-2.
+¹ Regression case for defect D-2: before the fix the API answered **500**; it now answers 400 with
+the reason, and the graph is unchanged.
 ² Regression cases for defect D-1. They fail on the code before the fix.
 
 ## 6. Evidence that the suite detects failures
@@ -153,8 +153,8 @@ The defect D-1 regression tests (marked ²) were also checked at unit level: the
 | ID | Severity | Description | Status |
 |---|---|---|---|
 | D-1 | Critical | Any signed-in user could grant themselves `ADMIN_ALL` via `PUT /users/{id}/roles`: the path fell outside the `/users/*` security rule, and roles without an explicit rule were assignable by anyone. | **Fixed** (`SecurityConfig`, `UsersService`); covered by USR-04/05/06/08/10 |
-| D-2 | Low | Unsupported or update statements on `/query` return 500 instead of 400. Data is not modified. | Open |
-| D-3 | Low | In the local compose setup, asset-change notifications fail (`503 No Responders`): only the NATS subscriber creates the JetStream stream and the stack disables the subscriber. Publishing still succeeds. | Open (environment) |
+| D-2 | Low | Unsupported or update statements on `/query` returned 500 instead of 400. Data was not modified. | Fixed: statements are checked before they reach the graph store |
+| D-3 | Low | Asset-change notifications failed (`503 No Responders`): only the NATS subscriber created the JetStream stream, and the local stack disables the subscriber. Publishing still succeeded. | Fixed: the publisher creates the stream when it is missing, and never replaces an existing one |
 
 Fixed during the same review and also covered here: malformed JSON stored as an asset (PUB-08),
 credentials with nested objects failing with 500 and named-graph content not being indexed (DATA-02,

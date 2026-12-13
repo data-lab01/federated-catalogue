@@ -99,7 +99,8 @@ env:
       secretKeyRef:
         name: fc-postgres
         key: password
-  # Messaging stays off until a subscriber exists to create the stream (TEST-PLAN.md, D-3).
+  # Messaging off: nothing at UMU consumes change notifications yet. To turn it on, deploy NATS
+  # with JetStream and set PUBLISHER_IMPL=nats; the publisher creates its stream (D-3 fix).
   - name: PUBLISHER_IMPL
     value: none
   - name: SUBSCRIBER_IMPL
