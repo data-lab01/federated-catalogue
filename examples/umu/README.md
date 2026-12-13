@@ -99,14 +99,14 @@ UMU persona. Run it with:
 
 ## Portal branding
 
-The portal at http://localhost:8000 runs as the **UMU Data Catalogue**. `docker/dev.env` sets
+The portal at http://localhost:8000 runs as the **UMU Federated Catalogue**. `docker/dev.env` sets
 `PORTAL_PROFILE=umu`, which activates `fc-demo-portal/src/main/resources/application-umu.yml`.
 The pages read their branding from `GET /branding`, which is public because the sign-in page
 needs it before anyone has logged in. Only presentation settings are exposed.
 
 | Property (`portal.branding.*`) | UMU value | Notes |
 |---|---|---|
-| `name` | UMU Data Catalogue | Header, tab title, welcome card |
+| `name` | UMU Federated Catalogue | Header, tab title, welcome card |
 | `organisation` | Uganda Martyrs University | Shown beside the name |
 | `tagline` | Sign in with your UMU account… | Sign-in card |
 | `primary-colour` | `#12355B` | **Placeholder**, not from an official UMU brand guide |
@@ -141,3 +141,9 @@ the neutral Federated Catalogue look.
 | `EMAIL_DOMAIN` | `umu.ac.ug.invalid` | Account email domain |
 
 Requires `curl` and `jq`; runs on the bash that ships with macOS (3.2) and on Linux.
+
+## Using this model for another organisation
+
+`examples/new-organisation.sh` creates the same model for another university or company. See
+[`docs/adapting-to-another-organisation.md`](../../docs/adapting-to-another-organisation.md), and
+[`docs/administration.md`](../../docs/administration.md) for the administration flow.

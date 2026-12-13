@@ -84,7 +84,7 @@ class BrandingControllerTest {
     void branding_usesUmuValues() throws Exception {
       mockMvc.perform(get("/branding"))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.name").value("UMU Data Catalogue"))
+          .andExpect(jsonPath("$.name").value("UMU Federated Catalogue"))
           .andExpect(jsonPath("$.organisation").value("Uganda Martyrs University"))
           .andExpect(jsonPath("$.primaryColour").value("#12355B"))
           .andExpect(jsonPath("$.accentColour").value("#C8A13A"))

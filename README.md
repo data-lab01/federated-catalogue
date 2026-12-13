@@ -122,6 +122,8 @@ The system context and building-block view are in the upstream
 | Production deployment model (UMU) | [`examples/umu/deployment/DEPLOYMENT.md`](examples/umu/deployment/DEPLOYMENT.md) |
 | Helm chart | [`deployment/helm/fc-service/README.md`](deployment/helm/fc-service/README.md) |
 | Operator guide: trust frameworks, credential formats, realm | [`docs/operator-guide.md`](docs/operator-guide.md) |
+| **Administration: roles, sign-in accounts, setup flow from system administrator to users** | [`docs/administration.md`](docs/administration.md) |
+| **Adapting the UMU model to another university or company** | [`docs/adapting-to-another-organisation.md`](docs/adapting-to-another-organisation.md) |
 | API reference | [`docs/api-docs.md`](docs/api-docs.md), [`openapi/fc_openapi.yaml`](openapi/fc_openapi.yaml) |
 | API walkthroughs | [`examples/README.md`](examples/README.md) |
 | CI/CD workflows | [`docs/ci-cd.md`](docs/ci-cd.md) |

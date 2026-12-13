@@ -1,4 +1,4 @@
-# UMU Data Catalogue: deployment model
+# UMU Federated Catalogue: deployment model
 
 Production deployment of the Federated Catalogue for **Uganda Martyrs University (UMU)**:
 architecture, organisation and identity design, installation, operations and security hardening.

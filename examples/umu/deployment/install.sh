@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs or upgrades the UMU Data Catalogue on the current Kubernetes context.
+# Installs or upgrades the UMU Federated Catalogue on the current Kubernetes context.
 # Built by Robert Bakyayita.
 #
 #   ./install.sh                 install or upgrade into namespace umu-catalogue

@@ -55,7 +55,7 @@ status=$?
 # Cleanup: delete every probe record of this run (ICT Director holds ASSET_DELETE).
 token=$(curl -s "$(var kcUrl)/realms/$(var realm)/protocol/openid-connect/token" \
   -d grant_type=password -d "client_id=$(var clientId)" --data-urlencode "client_secret=$SECRET" \
-  --data-urlencode "username=ict.director@$(var emailDomain)" --data-urlencode "password=$(var umuPassword)" \
+  --data-urlencode "username=ict.director@$(var emailDomain)" --data-urlencode "password=$(var accountPassword)" \
   | jq -r '.access_token // empty')
 if [ -n "$token" ]; then
   left=0

@@ -47,3 +47,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **One-command local startup** `examples/umu/start-local.sh`, and `POSTGRES_HOST_PORT` for machines
   where port 5433 is taken. (`59a89ab`)
 - Documentation for Docker Compose, GitHub templates and this changelog.
+- **Organisation generator** `examples/new-organisation.sh`: creates the reference model, branding
+  profile and deployment model for another university or company from the UMU model.
+- **Administration guide** (`docs/administration.md`): administrative levels, roles, sign-in
+  accounts and the setup flow from system administrator to users; and
+  `docs/adapting-to-another-organisation.md`.
+
+### Changed
+
+- The UMU portal is named **UMU Federated Catalogue**.
+- The programme query in the access-control suite is scoped to the organisation's own catalogue, so
+  several organisations can share one catalogue.

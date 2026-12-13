@@ -210,7 +210,7 @@ keycloak:
     httpPort: 8080
 
 # ---------------------------------------------------------------------------------------------
-# Portal (UMU Data Catalogue)
+# Portal (UMU Federated Catalogue)
 # ---------------------------------------------------------------------------------------------
 portal:
   fullnameOverride: fc-demo-portal

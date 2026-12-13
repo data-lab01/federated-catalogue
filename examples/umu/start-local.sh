@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the complete UMU Data Catalogue on this machine and loads the UMU records.
+# Starts the complete UMU Federated Catalogue on this machine and loads the UMU records.
 # Built by Robert Bakyayita.
 #
 #   ./start-local.sh            start (builds the JARs the first time), then seed
@@ -127,7 +127,7 @@ fi
 
 cat <<'EOF'
 
-UMU Data Catalogue is running locally.
+UMU Federated Catalogue is running locally.
 
   Portal     http://localhost:8000
   API        http://localhost:8087

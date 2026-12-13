@@ -18,7 +18,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: ict.director@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 ict_token: jsonpath "$.access_token"
@@ -29,7 +29,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: identity.officer@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 idm_token: jsonpath "$.access_token"
@@ -40,7 +40,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: registrar@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 reg_token: jsonpath "$.access_token"
@@ -51,7 +51,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: librarian@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 lib_token: jsonpath "$.access_token"
@@ -62,7 +62,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: research.director@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 res_token: jsonpath "$.access_token"
@@ -73,7 +73,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: quality.assurance@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 qa_token: jsonpath "$.access_token"
@@ -84,7 +84,7 @@ grant_type: password
 client_id: {{clientId}}
 client_secret: {{clientSecret}}
 username: student@{{emailDomain}}
-password: {{umuPassword}}
+password: {{accountPassword}}
 HTTP 200
 [Captures]
 stu_token: jsonpath "$.access_token"
@@ -158,6 +158,7 @@ Accept: application/sparql-results+json
 ```
 PREFIX s: <http://schema.org/>
 SELECT ?programme ?faculty WHERE {
+  <<( <https://umu.ac.ug/catalogue/resources/programmes-2026-2027> s:hasPart ?p )>> ?x ?y .
   <<( ?p a s:EducationalOccupationalProgram )>> ?a ?b .
   <<( ?p s:name ?programme )>> ?c ?d .
   <<( ?p s:provider ?f )>> ?e ?g .

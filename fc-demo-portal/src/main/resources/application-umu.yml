@@ -6,7 +6,7 @@
 # UMU has approved for this use (e.g. drop it in static/images/ and use /images/umu-logo.svg).
 portal:
   branding:
-    name: UMU Data Catalogue
+    name: UMU Federated Catalogue
     organisation: Uganda Martyrs University
     tagline: Sign in with your UMU account to discover and publish university services, data and records.
     primary-colour: "#12355B"   # placeholder: deep navy
