@@ -253,7 +253,35 @@ Both images run as a non-root user (UID 1000). JVM options are passed through
 `JAVA_TOOL_OPTIONS` (the images start with a plain `java -jar`).
 
 Pulling `ghcr.io/eclipse-xfsc/*` images may be refused for forks (`error from registry: denied`);
-build locally instead.
+build locally instead, or use the published images below.
+
+### Published images (Docker Hub)
+
+This fork's images are published on Docker Hub for `linux/amd64` and `linux/arm64`:
+
+| Image | Contents |
+|---|---|
+| [`wamarobert/federated-catalogue-server`](https://hub.docker.com/r/wamarobert/federated-catalogue-server) | Federated Catalogue API server |
+| [`wamarobert/federated-catalogue-portal`](https://hub.docker.com/r/wamarobert/federated-catalogue-portal) | Federated Catalogue portal, with the `umu` branding profile |
+| [`wamarobert/federated-catalogue-fuseki`](https://hub.docker.com/r/wamarobert/federated-catalogue-fuseki) | Apache Jena Fuseki with RDF 1.2 support |
+
+Tags: `latest`, and the short git commit the image was built from (for example `1607149`).
+Pin the commit tag for anything other than a quick trial.
+
+```bash
+docker pull wamarobert/federated-catalogue-server:latest
+```
+
+For Helm, set `image.repository`, `portal.image.repository` and `fuseki.image.repository`
+to these names and `tag` to a commit tag. A production installation should still copy them into
+its own registry, as `examples/umu/deployment/DEPLOYMENT.md` describes.
+
+To publish new images (maintainers, after `docker login`):
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 --target fc-service-server \
+  -t wamarobert/federated-catalogue-server:$(git rev-parse --short HEAD) --push .
+```
 
 ---
 

@@ -53,6 +53,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accounts and the setup flow from system administrator to users; and
   `docs/adapting-to-another-organisation.md`.
 
+- **Docker Hub images** `wamarobert/federated-catalogue-server`, `-portal` and `-fuseki` for
+  `linux/amd64` and `linux/arm64`.
+
 ### Changed
 
 - The UMU portal is named **UMU Federated Catalogue**.

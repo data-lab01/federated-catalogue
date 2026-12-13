@@ -161,6 +161,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | Target | Use | Guide |
 |---|---|---|
 | Docker Compose | Local development and evaluation | [`docker/README.md`](docker/README.md) |
+| Docker Hub images | `wamarobert/federated-catalogue-server`, `-portal`, `-fuseki` (amd64, arm64) | [`docker/README.md`](docker/README.md#published-images-docker-hub) |
 | Kubernetes (Helm) | Shared and production environments | [`deployment/helm/fc-service/README.md`](deployment/helm/fc-service/README.md) |
 | Kubernetes, hardened (UMU) | Production template: secrets, network policies, hardened realm, operations | [`examples/umu/deployment/DEPLOYMENT.md`](examples/umu/deployment/DEPLOYMENT.md) |
 
