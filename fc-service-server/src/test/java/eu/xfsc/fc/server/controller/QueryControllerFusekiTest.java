@@ -51,7 +51,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static eu.xfsc.fc.server.util.CommonConstants.QUERY_EXECUTE;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 /**
  * REST-level integration test for the /query endpoint with SPARQL (Fuseki) backend.
@@ -133,20 +136,23 @@ public class QueryControllerFusekiTest {
   }
 
   @Test
-  void postQuery_withSparqlInsert_returnsServerError() throws Exception {
+  void postQuery_withSparqlInsert_returnsBadRequest() throws Exception {
     String insertQuery = "INSERT DATA { <http://example.org/s> "
         + "<http://example.org/p> <http://example.org/o> }";
 
+    // An update is the caller's error, not a server failure (defect D-2).
     postSparqlQuery(insertQuery)
-        .andExpect(status().is5xxServerError());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("updates are not allowed")));
   }
 
   @Test
-  void postQuery_withInvalidSparqlSyntax_returnsServerError() throws Exception {
+  void postQuery_withInvalidSparqlSyntax_returnsBadRequest() throws Exception {
     String badQuery = "SELCT ?s WERE { ?s ?p ?o }";
 
     postSparqlQuery(badQuery)
-        .andExpect(status().is5xxServerError());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(startsWith("Invalid SPARQL query")));
   }
 
   private ResultActions postSparqlQuery(String queryText) throws Exception {

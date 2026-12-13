@@ -18,6 +18,7 @@ package eu.xfsc.fc.graphdb.service;
  */
 
 import eu.xfsc.fc.api.generated.model.QueryLanguage;
+import eu.xfsc.fc.core.exception.ClientException;
 import eu.xfsc.fc.core.exception.ServerException;
 import eu.xfsc.fc.core.exception.TimeoutException;
 import eu.xfsc.fc.core.pojo.GraphBackendType;
@@ -30,10 +31,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryExecutionBuilder;
 import org.apache.jena.query.ResultSet;
+import org.apache.jena.query.QueryFactory;
+import org.apache.jena.query.QueryParseException;
 import org.apache.jena.query.ResultSetFormatter;
+import org.apache.jena.query.Syntax;
 import org.apache.jena.rdf.model.Literal;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -42,6 +47,8 @@ import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.sparql.core.ResultBinding;
+import org.apache.jena.sparql.engine.http.QueryExceptionHTTP;
+import org.apache.jena.update.UpdateFactory;
 import org.apache.jena.system.Txn;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -218,6 +225,7 @@ public class SparqlGraphStore implements GraphStore {
         if (query.getQueryLanguage() != QueryLanguage.SPARQL) {
             throw new UnsupportedOperationException(query.getQueryLanguage() + " query language is not supported");
         }
+        requireSelectQuery(query.getQuery());
         return Txn.calculateRead(rdfConnection, () -> {
             final QueryExecutionBuilder queryExecutionBuilder = rdfConnection.newQuery()
                     .query(query.getQuery())
@@ -242,11 +250,51 @@ public class SparqlGraphStore implements GraphStore {
                     log.error("Timeout while executing query: {}", query.getQuery(), e);
                     throw new TimeoutException("Timeout while executing query");
                 } else {
-                    log.error("Error while executing query: {}", query.getQuery(), e);
-                    throw new ServerException("error querying data " + e.getMessage(), e);
+                    throw queryFailure(query, e);
                 }
             }
         });
+    }
+
+    /**
+     * Rejects, before anything reaches the store, a statement this read-only endpoint cannot run:
+     * one that does not parse, a SPARQL update, or a query form other than SELECT. These are
+     * client errors (400), not server failures.
+     */
+    static void requireSelectQuery(String sparql) {
+        final Query parsed;
+        try {
+            parsed = QueryFactory.create(sparql, Syntax.syntaxARQ);
+        } catch (QueryParseException e) {
+            if (isUpdate(sparql)) {
+                throw new ClientException("SPARQL updates are not allowed; only SELECT queries can be run here");
+            }
+            throw new ClientException("Invalid SPARQL query: " + e.getMessage(), e);
+        }
+        if (!parsed.isSelectType()) {
+            throw new ClientException("Only SPARQL SELECT queries are supported; got " + parsed.queryType());
+        }
+    }
+
+    private static boolean isUpdate(String sparql) {
+        try {
+            UpdateFactory.create(sparql, Syntax.syntaxARQ);
+            return true;
+        } catch (RuntimeException notAnUpdate) {
+            return false;
+        }
+    }
+
+    /** Maps an execution failure: a 4xx from the store is the caller's error, anything else ours. */
+    private static RuntimeException queryFailure(GraphQuery query, Exception e) {
+        final QueryExceptionHTTP http = e instanceof QueryExceptionHTTP q ? q
+            : e.getCause() instanceof QueryExceptionHTTP q ? q : null;
+        if (http != null && http.getStatusCode() >= 400 && http.getStatusCode() < 500) {
+            log.info("Query rejected by the graph store ({}): {}", http.getStatusCode(), query.getQuery());
+            return new ClientException("Query rejected by the graph store: " + http.getMessage(), e);
+        }
+        log.error("Error while executing query: {}", query.getQuery(), e);
+        return new ServerException("error querying data " + e.getMessage(), e);
     }
 
     /**
@@ -269,6 +317,7 @@ public class SparqlGraphStore implements GraphStore {
             // controller can fall back to its 406 path rather than producing a spec-violating body.
             return Optional.empty();
         }
+        requireSelectQuery(query.getQuery());
         return Optional.of(Txn.calculateRead(rdfConnection, () -> {
             final QueryExecutionBuilder queryExecutionBuilder = rdfConnection.newQuery()
                     .query(query.getQuery())
@@ -283,8 +332,7 @@ public class SparqlGraphStore implements GraphStore {
                     log.error("Timeout while executing query: {}", query.getQuery(), e);
                     throw new TimeoutException("Timeout while executing query");
                 }
-                log.error("Error while executing query: {}", query.getQuery(), e);
-                throw new ServerException("error querying data " + e.getMessage(), e);
+                throw queryFailure(query, e);
             }
         }));
     }

@@ -18,6 +18,7 @@ package eu.xfsc.fc.graphdb.service;
  */
 
 import eu.xfsc.fc.api.generated.model.QueryLanguage;
+import eu.xfsc.fc.core.exception.ClientException;
 import eu.xfsc.fc.core.exception.QueryException;
 import eu.xfsc.fc.core.exception.ServerException;
 import eu.xfsc.fc.core.pojo.CredentialClaim;
@@ -34,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -582,6 +584,34 @@ public class SparqlGraphStoreTest {
             "Filter by credA should not return credB's claims");
     }
 
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "INSERT DATA { <urn:a> <urn:b> <urn:c> }",
+        "DELETE WHERE { ?s ?p ?o }",
+        "CLEAR ALL",
+        "SELEC ?s WHERE {",
+        "ASK { ?s ?p ?o }",
+        "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }",
+        "SELECT ?s WHERE { ?s ?p ?o } ; DELETE WHERE { ?s ?p ?o }"
+    })
+    void queryData_statementThatIsNotASelect_isAClientError(String statement) {
+        graphStore.addClaims(List.of(typeClaim("http://example.org/keep", "http://example.org/Kept")),
+            "http://example.org/credKeep");
+
+        assertThrows(ClientException.class, () -> querySparql(statement));
+        assertThrows(ClientException.class, () -> graphStore.queryDataAsSparqlResultsJson(new GraphQuery(
+            statement, Map.of(), QueryLanguage.SPARQL, GraphQuery.QUERY_TIMEOUT, false)));
+        assertEquals(1, queryAllClaimsByCredentialSubject().getResults().size(),
+            "Rejected statements must not change the data");
+    }
+
+    @Test
+    void queryData_updateStatement_explainsThatUpdatesAreNotAllowed() {
+        ClientException e = assertThrows(ClientException.class,
+            () -> querySparql("INSERT DATA { <urn:a> <urn:b> <urn:c> }"));
+        assertTrue(e.getMessage().contains("updates are not allowed"), e.getMessage());
+    }
 
     private PaginatedResults<Map<String, Object>> querySparql(String sparql) {
         return graphStore.queryData(new GraphQuery(
