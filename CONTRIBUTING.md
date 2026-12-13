@@ -30,6 +30,25 @@ The `Signed-off-by` line documents your compliance with the
 5. **Open a pull request** against `main`. Reference the issue, describe what changed and why, and confirm that the
    build is green.
 
+## Development workflow
+
+1. **Run the system locally:** `examples/umu/start-local.sh` (see [`docker/README.md`](docker/README.md)).
+2. **Branch** from the default branch: `fix/<short-topic>`, `feat/<short-topic>` or `docs/<short-topic>`.
+3. **Test** the modules you touched, and the API suite when behaviour changes:
+   ```bash
+   mvn test -pl <module> -am
+   examples/umu/tests/run.sh
+   ```
+   A bug fix comes with a test that fails without it.
+4. **Commit** with [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`
+   in the imperative, wrapped body explaining *why*. Types: `fix`, `feat`, `docs`, `test`, `chore`,
+   `refactor`, `build`, `ci`.
+5. **Update the docs** you affect, and add an entry to [`CHANGELOG.md`](CHANGELOG.md).
+6. **Open a pull request**; the template lists what reviewers check.
+
+**Never commit secrets or personal data.** Machine-specific values go in `docker/local.env`
+(git-ignored). See [`SECURITY.md`](SECURITY.md).
+
 ## Code of Conduct
 
 This project adheres to the [Contributor Covenant](./CODE_OF_CONDUCT.md). By participating you agree to abide by its
@@ -41,8 +60,7 @@ By contributing, you agree that your contributions are licensed under the [Apach
 
 ## Reporting security issues
 
-Do not file security issues in the public tracker. Follow the Eclipse Foundation
-[security policy](https://www.eclipse.org/security/) for responsible disclosure.
+Do not file security issues in the public tracker. See [`SECURITY.md`](SECURITY.md).
 
 ## Contact
 

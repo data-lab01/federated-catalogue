@@ -1,86 +1,192 @@
 # Federated Catalogue
 
-The Federated Catalogue is an Eclipse XFSC service that makes assets — metadata descriptions of Providers, their Service
-Offerings, and Resources — available to Consumers. It supports verifiable-credential-based onboarding and pluggable
-trust-framework validation (Gaia-X Loire and standard JWT-VC formats). The service's role within the Gaia-X / XFSC
-ecosystem (system scope and context, building-block view) is described in
-the [Architecture Document](https://github.com/eclipse-xfsc/docs/tree/main/federated-catalogue).
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+![Java 21](https://img.shields.io/badge/Java-21-orange.svg)
+![Spring Boot 3](https://img.shields.io/badge/Spring_Boot-3-6DB33F.svg)
+![Keycloak 26](https://img.shields.io/badge/Keycloak-26-4D4D4D.svg)
 
-This project originated as the Reference Implementation
-of [Gaia-X Federation Services Lot 5 — Federated Catalogue / Core Catalogue Features](https://www.gxfs.eu/core-catalogue-features/).
+The Federated Catalogue is an [Eclipse XFSC](https://projects.eclipse.org/projects/technology.xfsc)
+service that publishes and searches **verifiable descriptions** of participants, their service
+offerings and resources. Records are W3C Verifiable Credentials (VC 1.1 / VC 2.0, Gaia-X Loire,
+JWT-VC); the catalogue checks them, stores them, and indexes every claim in a graph that can be
+queried with SPARQL.
 
-## Installation & Setup
+This repository is a fork of
+[eclipse-xfsc/federated-catalogue](https://github.com/eclipse-xfsc/federated-catalogue). It adds
+security and indexing fixes, deploy-time portal branding, and a complete reference model for
+**Uganda Martyrs University (UMU)**: sample data, a role-based test suite and a production
+deployment model. The UMU reference implementation was built by **Robert Bakyayita**.
 
-**Kubernetes via the bundled [Helm chart](deployment/helm/fc-service/README.md)** (`deployment/helm/fc-service/`) is
-the demo / reference deployment path — it stands up the full stack (fc-service, fc-demo-portal, Keycloak,
-PostgreSQL, Fuseki) on a cluster; see the chart's own README for a from-scratch cluster walkthrough.
+---
 
-**Docker Compose is a developer tool**, not a supported deployment: it builds and runs the service locally from a
-source checkout for development and testing. See [`docker/README.md`](docker/README.md) for the build & test
-procedure.
+## Contents
 
-The Keycloak realm name is configurable via the `KEYCLOAK_REALM` env var (default
-`federated-catalogue-realm`). Existing deployments with a pre-existing `gaia-x` realm keep working by setting
-`KEYCLOAK_REALM=gaia-x`. See [Keycloak Realm Configuration](docs/operator-guide.md#keycloak-realm-configuration)
-in the operator guide for details.
+- [Quick start](#quick-start)
+- [What this fork adds](#what-this-fork-adds)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+- [Building and testing](#building-and-testing)
+- [Deployment](#deployment)
+- [Contributing, security and support](#contributing-security-and-support)
+- [License and acknowledgements](#license-and-acknowledgements)
 
-## Getting started — try the API
+---
 
-Walkthrough guide and scenario demos for new users live under [`examples/`](./examples/README.md): how to ingest assets,
-query the graph, and exercise admin-UI behaviour switches. The walkthroughs are curl-based and tool-agnostic. Prefer a
-GUI? Import [`openapi/fc_openapi.yaml`](./openapi/fc_openapi.yaml) into your favourite OpenAPI client (Bruno, Insomnia,
-Postman, …) for a per-endpoint workspace that stays in sync with the spec.
+## Quick start
+
+Requirements: Docker (8 GB memory), JDK 21, Maven 3.9+, Git LFS, `curl`, `jq`.
+
+```bash
+git clone <repository-url> federated-catalogue && cd federated-catalogue
+echo "127.0.0.1 key-server" | sudo tee -a /etc/hosts     # browser must resolve Keycloak
+examples/umu/start-local.sh                                # build, start, load UMU data
+```
+
+On the first run the script also reads the client secret Keycloak generates and keeps it in
+`docker/local.env`, which git ignores. Details: [Docker guide](docker/README.md).
+
+| What | Address | Sign in |
+|---|---|---|
+| Portal | http://localhost:8000 | `registrar@umu.ac.ug.invalid` / `Umu-Local-2026!` |
+| Portal, with administration | http://localhost:8000 | `fc-ca-test` / `CHANGE_ME_dev_only1` |
+| Catalogue API and docs | http://localhost:8087/api/docs | Bearer token |
+| Keycloak admin console | http://localhost:8090/admin | `admin` / `admin` |
+
+These are **local development credentials**. Every UMU account is listed in
+[`examples/umu/README.md`](examples/umu/README.md#accounts).
+
+---
+
+## What this fork adds
+
+| Area | Change |
+|---|---|
+| Security | User administrators can no longer grant roles they do not hold, or `ADMIN_ALL` (privilege escalation fix) |
+| Indexing | Blank nodes and claims inside named graphs (VC 2.0 `verifiableCredential`) are indexed instead of failing or being dropped |
+| API | Malformed JSON uploads and unsupported query statements answer **400** instead of being stored or failing with 500 |
+| Messaging | The NATS publisher creates its JetStream stream, so change notifications no longer fail with 503 |
+| Portal | Deploy-time branding (`portal.branding.*`): name, organisation, colours, logo, footer and credit |
+| Helm chart | Fixed templates that rendered invalid manifests; added options for organisation-specific deployments |
+| Secrets | Credentials removed from tracked files; machine secrets live in the git-ignored `docker/local.env` |
+| UMU reference model | Participant, services and resources as VC 2.0 credentials; seed script; 41-case access-control suite; production deployment model |
+
+Details per change: [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## Architecture
+
+```
+ Browser ──► Portal ──► Catalogue API ──► Graph store (Fuseki SPARQL, or Neo4j)
+    │                         ├─────────► PostgreSQL (metadata, Keycloak data)
+    │                         └─────────► NATS JetStream (change notifications)
+    └──────► Keycloak (OIDC sign-in, roles, participants as groups)
+```
+
+| Module | Purpose |
+|---|---|
+| `fc-service-server` | REST API (Spring Boot): assets, participants, users, schemas, queries, administration |
+| `fc-service-core` | Verification, credential parsing, claim extraction, asset and schema stores |
+| `fc-graphdb-fuseki`, `fc-graphdb-neo4j` | Graph store adapters (SPARQL with RDF 1.2 triple terms; openCypher) |
+| `fc-demo-portal` | Web portal (Spring Boot, static pages) with deploy-time branding |
+| `fc-service-api`, `fc-service-client` | Generated API model and Java client from [`openapi/fc_openapi.yaml`](openapi/fc_openapi.yaml) |
+| `fc-tools`, `fc-test-support` | Tooling and shared test fixtures |
+
+The system context and building-block view are in the upstream
+[Architecture Document](https://github.com/eclipse-xfsc/docs/tree/main/federated-catalogue).
+
+---
+
+## Repository layout
+
+```
+├── docker/                 Local stack (Docker Compose): docker-compose.yml, dev.env, dev.sh
+├── deployment/helm/        Helm chart for Kubernetes
+├── keycloak/realms/        Realm definitions (dev, staging, prod)
+├── examples/               API walkthroughs; examples/umu/ is the UMU reference model
+├── openapi/                OpenAPI specification
+├── docs/                   Operator guide, API and CI/CD notes
+└── fc-*/                   Maven modules (see Architecture)
+```
+
+---
 
 ## Documentation
 
-| Topic                                                       | Location                                                                                                       |
-|-------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| Architecture, requirements, deployment, ADRs (canonical)    | [Architecture Document](https://github.com/eclipse-xfsc/docs/tree/main/federated-catalogue)                    |
-| API reference                                               | [docs/api-docs.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/docs/api-docs.md)             |
-| Operator guide (trust framework, Loire, credential formats) | [docs/operator-guide.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/docs/operator-guide.md) |
-| CI / CD workflows                                           | [docs/ci-cd.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/docs/ci-cd.md)                   |
-| Operator notes (non-canonical)                              | [Wiki](https://github.com/eclipse-xfsc/federated-catalogue/wiki)                                               |
-| Issues & support                                            | [GitHub Issues](https://github.com/eclipse-xfsc/federated-catalogue/issues)                                    |
-| Releases                                                    | [GitHub Releases](https://github.com/eclipse-xfsc/federated-catalogue/releases)                                |
+| Topic | Location |
+|---|---|
+| Running locally with Docker Compose | [`docker/README.md`](docker/README.md) |
+| UMU reference model: data, accounts, queries | [`examples/umu/README.md`](examples/umu/README.md) |
+| Role-based test plan and results | [`examples/umu/TEST-PLAN.md`](examples/umu/TEST-PLAN.md) |
+| Production deployment model (UMU) | [`examples/umu/deployment/DEPLOYMENT.md`](examples/umu/deployment/DEPLOYMENT.md) |
+| Helm chart | [`deployment/helm/fc-service/README.md`](deployment/helm/fc-service/README.md) |
+| Operator guide: trust frameworks, credential formats, realm | [`docs/operator-guide.md`](docs/operator-guide.md) |
+| API reference | [`docs/api-docs.md`](docs/api-docs.md), [`openapi/fc_openapi.yaml`](openapi/fc_openapi.yaml) |
+| API walkthroughs | [`examples/README.md`](examples/README.md) |
+| CI/CD workflows | [`docs/ci-cd.md`](docs/ci-cd.md) |
+| Changes in this fork | [`CHANGELOG.md`](CHANGELOG.md) |
 
-## Credential support
+---
 
-The catalogue accepts Gaia-X Loire (VC 2.0 JWT) and standard JWT-VC; see
-the [Operator Guide](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/docs/operator-guide.md#supported-credential-formats)
-for the full matrix and the asset/credential terminology note.
+## Building and testing
 
-## Contributing & Contact
+```bash
+# Build everything (skip tests)
+mvn clean package -DskipTests
 
-Contributions are welcome. Please
-read [CONTRIBUTING.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/CONTRIBUTING.md)
-and [CODE_OF_CONDUCT.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/CODE_OF_CONDUCT.md) before
-opening a pull request. As an Eclipse Foundation project, contributors must sign
-the [Eclipse Contributor Agreement (ECA)](https://www.eclipse.org/legal/ECA.php).
+# Unit and integration tests
+mvn test
 
-Project page: [projects.eclipse.org/projects/technology.xfsc](https://projects.eclipse.org/projects/technology.xfsc).
-For technical questions and bug reports, open
-an [issue](https://github.com/eclipse-xfsc/federated-catalogue/issues). The full list of contributors is maintained
-in [CONTRIBUTORS.md](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/CONTRIBUTORS.md) and the
-GitHub [contributor graph](https://github.com/eclipse-xfsc/federated-catalogue/graphs/contributors).
+# One module, one test class
+mvn test -pl fc-service-server -am -Dtest=UsersControllerTest -Dsurefire.failIfNoSpecifiedTests=false
 
-## License
+# Role-based API suite against the running local stack (needs Hurl)
+examples/umu/tests/run.sh          # report: examples/umu/tests/reports/index.html
+```
 
-Apache License 2.0 — see [LICENSE](https://github.com/eclipse-xfsc/federated-catalogue/blob/main/LICENSE).
+Some tests start a mock server on port 9090. If another program holds that port, three tests
+(`CesAssetPublisherTest`, `CesCompositePublisherTest`, `QueryControllerTest`) fail with
+*Address already in use*; free the port and run them again.
 
-## What to Do Next
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
+(`fix(scope): …`, `feat(scope): …`, `docs(scope): …`).
 
-Once you're logged in:
+---
 
-1. **Create a participant** — Participants → + Add
-2. **Create an asset** — Assets → + Add (JSON-LD self-description)
-3. **Verify it** — Assets → select → Verify
-4. **Query the catalogue** — Assets → search
+## Deployment
 
-Explore further:
-- **API docs**: http://localhost:8087/api/docs
-- **SPARQL UI**: http://localhost:3330/ds
-- **Neo4j browser**: http://localhost:7474 (`neo4j` / `neo12345`)
-- **Postgres**: `localhost:5433` (`postgres` / `postgres`)
+| Target | Use | Guide |
+|---|---|---|
+| Docker Compose | Local development and evaluation | [`docker/README.md`](docker/README.md) |
+| Kubernetes (Helm) | Shared and production environments | [`deployment/helm/fc-service/README.md`](deployment/helm/fc-service/README.md) |
+| Kubernetes, hardened (UMU) | Production template: secrets, network policies, hardened realm, operations | [`examples/umu/deployment/DEPLOYMENT.md`](examples/umu/deployment/DEPLOYMENT.md) |
 
-To exercise the full Gaia-X trust framework, set `ENABLED_TRUST_FRAMEWORKS=gaia-x`
-in `dev.env` and recreate `server`.
+The Keycloak realm name is configurable with `KEYCLOAK_REALM` (default `federated-catalogue-realm`;
+older installations can keep `gaia-x`). See the
+[operator guide](docs/operator-guide.md#keycloak-realm-configuration).
+
+---
+
+## Contributing, security and support
+
+- **Contributing:** see [`CONTRIBUTING.md`](CONTRIBUTING.md) and the
+  [Code of Conduct](CODE_OF_CONDUCT.md). Changes meant for the upstream project need a signed
+  [Eclipse Contributor Agreement](https://www.eclipse.org/legal/ECA.php).
+- **Security:** do not open public issues for vulnerabilities; see [`SECURITY.md`](SECURITY.md).
+- **Questions and bugs:** open an issue in this repository using the provided templates. Issues
+  that also affect upstream belong in the
+  [upstream tracker](https://github.com/eclipse-xfsc/federated-catalogue/issues).
+
+---
+
+## License and acknowledgements
+
+Licensed under the [Apache License 2.0](LICENSE); see [`NOTICE.md`](NOTICE.md) for third-party
+notices.
+
+The Federated Catalogue originated as the reference implementation of
+[Gaia-X Federation Services Lot 5 — Core Catalogue Features](https://www.gxfs.eu/core-catalogue-features/)
+and is developed by the [Eclipse XFSC](https://projects.eclipse.org/projects/technology.xfsc)
+community; see [`CONTRIBUTORS.md`](CONTRIBUTORS.md). The UMU reference model and the changes listed
+in [`CHANGELOG.md`](CHANGELOG.md) were built by Robert Bakyayita.

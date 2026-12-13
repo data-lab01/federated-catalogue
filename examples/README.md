@@ -15,6 +15,7 @@ Prefer a GUI? Import [`../openapi/fc_openapi.yaml`](../openapi/fc_openapi.yaml) 
 | [`admin-toggles-demo/`](./admin-toggles-demo/README.md)  | Show that Admin UI toggles change catalogue behaviour: schema validation on/off, graph backend switch (Fuseki ↔ Neo4j).                                                                                                                                                    | ✅ Ready       |
 | [`queries/`](./queries/README.md)                        | The Loire VC payloads referenced by the Architecture Document's appendix queries, plus a verification script.                                                                                                                                                              | ✅ Ready       |
 | [`future-gxdch-appendix.md`](./future-gxdch-appendix.md) | How to test Loire compliance against a real GXDCH (x5c binding, no local did:web). Documented; preconditions (TSP cert chain, notarisable participant, registered profile) listed.                                                                                         | 📄 Documented |
+| [`umu/`](./umu/README.md) | **Uganda Martyrs University reference model**: a complete university participant with services and resources (VC 2.0), seven role-based accounts, a 41-case access-control suite, and a production deployment model. Start with `umu/start-local.sh`. | ✅ Ready |
 
 ## Prerequisites
 
@@ -24,7 +25,7 @@ Prefer a GUI? Import [`../openapi/fc_openapi.yaml`](../openapi/fc_openapi.yaml) 
   at `../keycloak/realms/dev/fc-realm.json` provides this — user `fc-ca-test`).
 - [`hurl`](https://hurl.dev) ≥ 4.x for the executable demos. `curl`, `jq`, `sha256sum`, `python3` also expected in your
   `$PATH` for ad-hoc poking and the signing helpers.
-- `127.0.0.1 key-server` in `/etc/hosts` (per [`../docker/README.md`](../docker/README.md#keycloak-setup)) so the
+- `127.0.0.1 key-server` in `/etc/hosts` (per [`../docker/README.md`](../docker/README.md#6-sign-in-and-keycloak)) so the
   token's `iss` claim matches what fc-server expects.
 
 ## Authentication

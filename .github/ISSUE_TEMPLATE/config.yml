@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://www.eclipse.org/security/
+    about: Never report vulnerabilities in public issues. See SECURITY.md.
+  - name: Upstream Federated Catalogue issues
+    url: https://github.com/eclipse-xfsc/federated-catalogue/issues
+    about: Problems that also exist in the upstream Eclipse XFSC project.
